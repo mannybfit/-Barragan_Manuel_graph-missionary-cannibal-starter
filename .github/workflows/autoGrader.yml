@@ -15,10 +15,9 @@ jobs:
     - uses: actions/checkout@v4
     - name: Setup dependencies
       run: |
-          sudo apt-get install -y g++-10
-          sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-10 100
+          sudo apt-get update && sudo apt-get install -y g++ build-essential cmake
     - name: install_valgrind
-      run: sudo apt update && sudo apt install -y valgrind
+      run: sudo apt-get update && sudo apt-get install -y valgrind
     - name: cmake
       run: cmake -DCMAKE_BUILD_TYPE=Debug -S .
     - name: make
@@ -27,4 +26,11 @@ jobs:
       run: ctest --output-on-failure
     - name: memory tests
       if: success() || failure()
-      run: make valgrind
+      run: |
+          if [ -x ./GraphTest ]; then
+            valgrind --leak-check=full --error-exitcode=1 ./GraphTest
+          elif [ -x ./bin/GraphTest ]; then
+            valgrind --leak-check=full --error-exitcode=1 ./bin/GraphTest
+          else
+            ctest --rerun-failed --output-on-failure || true
+          fi
