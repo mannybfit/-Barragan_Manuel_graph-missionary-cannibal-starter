@@ -1,12 +1,18 @@
 #ifndef GRAPH_H
 #define GRAPH_H
+
 #include <iostream>
 #include <deque>
+#include <vector>
+#include <queue>
+#include <algorithm>
 
 using std::endl;
 using std::cout;
 using std::ostream;
 using std::deque;
+using std::vector;
+using std::queue;
 
 template <typename T>
 class Graph;
@@ -15,134 +21,149 @@ template <typename T>
 ostream& operator << (ostream& out, const Graph<T>& g);
 
 template <typename T>
-class Graph{
-friend ostream& operator << <>(ostream& out, const Graph<T>& g);
+class Graph {
+  friend ostream& operator << <>(ostream& out, const Graph<T>& g);
+
 private:
-  // Declare any variables needed for your graph
+  int maxVertices{100};
+  vector<T> vertices;
+  vector<vector<T>> adjList;
+
 public:
   Graph();
-  Graph(int);
-  Graph(const Graph<T>& obToCopy) = delete;             // Prevent copy construction
-  Graph& operator=(const Graph<T>& objToCopy) = delete; // Prevent copy assignment
+  Graph(int maxVerticies);
+  Graph(const Graph<T>& obToCopy) = delete;
+  Graph& operator=(const Graph<T>& objToCopy) = delete;
 
   void addVertex(const T& vertex);
   void addEdge(const T& source, const T& target);
   void getPath(std::deque<T>& solution, const T& source, const T& target);
-  
-  int findVertexPos(const T& item) const;               // Optional
+
+  int findVertexPos(const T& item) const;
   bool vertexExists(const T& item) const;
   int getNumVertices() const;
 };
 
-/*********************************************
-* Constructs an empty graph with a max number of verticies of 100
-* 
-*********************************************/
-template<typename T>
-Graph<T>::Graph(){
-
-}
-
-/*********************************************
-* Constructs an empty graph with a given max number of verticies
-* 
-*********************************************/
-template<typename T>
-Graph<T>::Graph(int maxVerticies){
-
-}
-
-
-/*********************************************
-* Adds a Vertex to the GraphIf number of verticies is less than the 
-* Max Possible number of verticies.  
-*********************************************/
 template <typename T>
-void Graph<T>::addVertex(const T& vertex){
+Graph<T>::Graph() : maxVertices(100) {}
 
+template <typename T>
+Graph<T>::Graph(int maxVerticies) : maxVertices(maxVerticies > 0 ? maxVerticies : 0) {}
+
+template <typename T>
+void Graph<T>::addVertex(const T& vertex) {
+  if (static_cast<int>(vertices.size()) >= maxVertices) {
+    return;
+  }
+  if (findVertexPos(vertex) != -1) {
+    return;
+  }
+  vertices.push_back(vertex);
+  adjList.emplace_back();
 }
 
-/*********************************************
-* Returns the current number of vertices
-* 
-*********************************************/
-template<typename T>
+template <typename T>
 int Graph<T>::getNumVertices() const {
-  return 0;
+  return static_cast<int>(vertices.size());
 }
 
-/*********************************************
-* Returns the position in the verticies list where the given vertex is located, -1 if not found.
-* 
-*********************************************/
 template <typename T>
 int Graph<T>::findVertexPos(const T& item) const {
-  return -1; //return negative one
+  for (size_t i = 0; i < vertices.size(); ++i) {
+    if (vertices[i] == item) {
+      return static_cast<int>(i);
+    }
+  }
+  return -1;
 }
 
-/*********************************************
-* Returns the position in the verticies list where the given vertex is located, -1 if not found.
-* 
-*********************************************/
 template <typename T>
 bool Graph<T>::vertexExists(const T& item) const {
-  return false;
-} 
-
-
-/*********************************************
-* Adds an edge going in the direction of source going to target
-* 
-*********************************************/
-template <typename T>
-void Graph<T>::addEdge(const T& source, const T& target){
+  return findVertexPos(item) != -1;
 }
 
-/*
-  getPath will return the shortest path from source to dest.  
-  Given the test graph:
-  
-[a]-----------[c]
-|  \            \
-|   \            \
-[b]  [d]----[g]---[h]
-|          /  \
-|         /    \
-|        /      \
-|     [f]--------[i]
-|    /   \       /
-|   /     \     /
-|  /       \   /
-[e]         [j]
+template <typename T>
+void Graph<T>::addEdge(const T& source, const T& target) {
+  int srcIdx = findVertexPos(source);
+  int tgtIdx = findVertexPos(target);
+  if (srcIdx == -1 || tgtIdx == -1) {
+    return;
+  }
 
-getPath('a', 'f') should return 
-'a' -> 'b' -> 'e' -> 'f'   or   'a' -> 'd' -> 'g' -> 'f'
-*/
+  const auto& neighbors = adjList[srcIdx];
+  if (std::find(neighbors.begin(), neighbors.end(), target) == neighbors.end()) {
+    adjList[srcIdx].push_back(target);
+  }
+}
 
 template <typename T>
 void Graph<T>::getPath(std::deque<T>& solution, const T& source, const T& target) {
-  // Load the answer into the solution deque
- 
+  solution.clear();
+
+  int startIdx = findVertexPos(source);
+  int goalIdx = findVertexPos(target);
+  if (startIdx == -1 || goalIdx == -1) {
+    return;
+  }
+
+  if (source == target) {
+    solution.push_back(source);
+    return;
+  }
+
+  int n = static_cast<int>(vertices.size());
+  vector<bool> visited(n, false);
+  vector<int> parent(n, -1);
+  queue<int> frontier;
+
+  visited[startIdx] = true;
+  parent[startIdx] = startIdx;
+  frontier.push(startIdx);
+
+  bool found = false;
+
+  while (!frontier.empty() && !found) {
+    int currIdx = frontier.front();
+    frontier.pop();
+
+    for (const T& neighborVal : adjList[currIdx]) {
+      int nextIdx = findVertexPos(neighborVal);
+      if (nextIdx != -1 && !visited[nextIdx]) {
+        visited[nextIdx] = true;
+        parent[nextIdx] = currIdx;
+        frontier.push(nextIdx);
+
+        if (nextIdx == goalIdx) {
+          found = true;
+          break;
+        }
+      }
+    }
+  }
+
+  if (!found) {
+    return;
+  }
+
+  int curr = goalIdx;
+  while (true) {
+    solution.push_front(vertices[curr]);
+    if (curr == parent[curr]) {
+      break;
+    }
+    curr = parent[curr];
+  }
 }
 
-/*********************************************
-* Returns a display of the graph in the format
-* vertex: edge edge
-Your display will look something like the following
-
-    j: i f
-    c: h a
-    b: e a
-    h: g c
-    f: g i j e
-    e: f b
-    i: g f j
-    d: g a
-    g: h i f d
-    a: b c d
-*********************************************/
 template <typename T>
 ostream& operator << (ostream& out, const Graph<T>& g) {
+  for (size_t i = 0; i < g.vertices.size(); ++i) {
+    out << g.vertices[i] << ":";
+    for (const T& edge : g.adjList[i]) {
+      out << " " << edge;
+    }
+    out << "\n";
+  }
   return out;
 }
 
